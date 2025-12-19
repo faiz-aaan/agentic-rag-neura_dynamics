@@ -9,6 +9,8 @@ To develop a simple AI pipeline that demonstrates an understanding of embeddings
 LINK: https://www.loom.com/share/935e848273d642529017c14a58a259fd
 *Explanation of the code structure, LangSmith evaluation results, and a live demo of the application.* 
 
+![Agent Workflow Diagram](workflow_graph.png)
+
 ## 🚀 Key Features
 The application fulfills all assignment requirements:
 
