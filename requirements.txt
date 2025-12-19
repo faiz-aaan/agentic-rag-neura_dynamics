@@ -17,3 +17,4 @@ qdrant-client
 langchain-qdrant 
 pypdf
 pandoc
+pytest

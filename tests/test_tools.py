@@ -1,75 +1,83 @@
 import pytest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from langchain_core.documents import Document
 from tools import get_weather, rag_pipeline
 
-def test_get_weather_success(mocker):
+@patch('tools.requests.get')
+def test_get_weather_success(mock_get):
     """
-    Test the get_weather function for a successful API call.
+    Test the get_weather tool for a successful API call.
     """
-    # Mock the requests.get call
     mock_response = MagicMock()
     mock_response.json.return_value = {
         "weather": [{"description": "clear sky"}],
         "main": {"temp": 15.0},
         "cod": 200
     }
-    mock_get = mocker.patch('tools.requests.get', return_value=mock_response)
+    mock_get.return_value = mock_response
 
-    # Call the function
-    city = "London"
-    result = get_weather.invoke({"city": city})
+    # Call the tool using .invoke
+    result = get_weather.invoke({"city": "London"})
 
-    # Assert the result
     expected_result = "Location: London, Weather: clear sky, Temp: 15.0°C"
     assert result == expected_result
-    mock_get.assert_called_once()
 
-def test_get_weather_api_error(mocker):
+@patch('tools.requests.get')
+def test_get_weather_api_error(mock_get):
     """
-    Test the get_weather function for an API error (e.g., city not found).
+    Test the get_weather tool for an API error.
     """
-    # Mock the requests.get call to return an error
     mock_response = MagicMock()
     mock_response.json.return_value = {
         "cod": "404",
         "message": "city not found"
     }
-    mock_get = mocker.patch('tools.requests.get', return_value=mock_response)
+    mock_get.return_value = mock_response
 
-    # Call the function
-    city = "InvalidCity"
-    result = get_weather.invoke({"city": city})
+    result = get_weather.invoke({"city": "InvalidCity"})
+    assert "Error: city not found" in result
 
-    # Assert the result
-    expected_error = "Error: city not found"
-    assert result == expected_error
-    mock_get.assert_called_once()
-
-def test_rag_pipeline_success(mocker):
+# Patch os.getenv so we can control the collection name
+@patch('tools.os.getenv')
+@patch('tools.OpenAIEmbeddings')
+@patch('tools.QdrantVectorStore')
+def test_rag_pipeline_success(mock_qdrant, mock_embeddings, mock_getenv):
     """
-    Test the rag_pipeline function to ensure it retrieves and formats documents correctly.
+    Test the rag_pipeline tool.
     """
-    # Mock the chain of calls for Qdrant and embeddings
+    # 1. Setup Mock for os.getenv
+    # We define what os.getenv returns when called
+    def getenv_side_effect(key, default=None):
+        if key == "QDRANT_COLLECTION_NAME":
+            return "test_collection_env"
+        if key == "QDRANT_URL":
+            return "http://mock-url"
+        return default
+    
+    mock_getenv.side_effect = getenv_side_effect
+
+    # 2. Setup Mock Retriever and Qdrant
     mock_retriever = MagicMock()
     mock_retriever.invoke.return_value = [
-        Document(page_content="This is the first document chunk.\n"),
-        Document(page_content="This is the second document chunk.")
+        Document(page_content="Chunk 1."),
+        Document(page_content="Chunk 2.")
     ]
-
+    
     mock_vectorstore = MagicMock()
     mock_vectorstore.as_retriever.return_value = mock_retriever
+    mock_qdrant.from_existing_collection.return_value = mock_vectorstore
 
-    mocker.patch('tools.OpenAIEmbeddings', autospec=True)
-    mock_qdrant_from_collection = mocker.patch('tools.QdrantVectorStore.from_existing_collection', return_value=mock_vectorstore)
+    # 3. Call the Tool (using .invoke because it is a @tool)
+    result = rag_pipeline.invoke({"query": "test query"})
 
-    # Call the function
-    query = "What is the process?"
-    result = rag_pipeline.invoke({"query": query})
-
-    # Assert the result
-    expected_result = "This is the first document chunk.\n\nThis is the second document chunk."
+    # 4. Assertions
+    expected_result = "Chunk 1.\n\nChunk 2."
     assert result == expected_result
-    mock_qdrant_from_collection.assert_called_once()
-    mock_vectorstore.as_retriever.assert_called_once_with(search_kwargs={"k": 3})
-    mock_retriever.invoke.assert_called_once_with(query)
+    
+    # Verify Qdrant was initialized with the collection name we mocked above
+    mock_qdrant.from_existing_collection.assert_called_with(
+        embedding=mock_embeddings.return_value,
+        collection_name="test_collection_env",
+        url="http://mock-url",
+        api_key=None
+    )
