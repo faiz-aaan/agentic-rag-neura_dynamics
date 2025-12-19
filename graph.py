@@ -1,13 +1,11 @@
 from typing import Literal
 from functools import partial
-
 from langgraph.graph import StateGraph, END
 from langchain_core.messages import SystemMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.prebuilt import ToolNode
 from langchain_openai import ChatOpenAI
 from langchain_core.tools import Tool
-
 from state import AgentState
 from tools import get_weather, rag_pipeline
 
@@ -27,7 +25,7 @@ def create_agent_workflow(collection_name: str):
     Creates the agentic workflow. 
     """
     
-    # ... (Your RAG Wrapper and Tool Setup) ...
+    # ... (RAG Wrapper and Tool Setup) ...
     def rag_wrapper(query: str) -> str:
         return rag_pipeline(query, collection_name=collection_name)
 

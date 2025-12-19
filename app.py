@@ -84,7 +84,7 @@ if os.environ.get("OPENAI_API_KEY"):
     
     # Initialize Agent
     try:
-        app = create_agent_workflow()
+        app = create_agent_workflow(collection_name=st.session_state.collection_name)
         
         # Display History
         for msg in st.session_state.messages:
